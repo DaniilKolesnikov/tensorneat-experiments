@@ -1,6 +1,5 @@
 import os
 import sys
-from dataclasses import dataclass
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "tensorneat", "src"))
 
@@ -13,50 +12,48 @@ from tensorneat.genome.gene import DefaultNode, DefaultConn
 from tensorneat.genome.operations import DefaultMutation, DefaultCrossover, DefaultDistance
 from tensorneat.common import State, ACT, AGG
 
-@dataclass
-class Configuration:
-    # ── World constants ───────────────────────────────────────────────────────────
-    WORLD_W = 800.0
-    WORLD_H = 800.0
-    N_MAX   = 600
-    N_FOOD  = 600   # generous density so random-brain creatures can still survive
+# ── World constants ───────────────────────────────────────────────────────────
+WORLD_W = 800.0
+WORLD_H = 800.0
+N_MAX   = 600
+N_FOOD  = 200   # generous density so random-brain creatures can still survive
 
-    # ── Neural network dims ───────────────────────────────────────────────────────
-    N_INPUTS  = 13   # food×5, creature×5, self×3
-    N_OUTPUTS = 6    # speed, angular_vel, mate_signal, trait_aggression, trait_speed_mul, trait_size
-    MAX_NODES = 30
-    MAX_CONNS = 150  # initial topology: 13×6=78 conns; leaves ~72 mutation slots
+# ── Neural network dims ───────────────────────────────────────────────────────
+N_INPUTS  = 13   # food×5, creature×5, self×3
+N_OUTPUTS = 6    # speed, angular_vel, mate_signal, trait_aggression, trait_speed_mul, trait_size
+MAX_NODES = 30
+MAX_CONNS = 150  # initial topology: 13×6=78 conns; leaves ~72 mutation slots
 
-    # ── Energy ────────────────────────────────────────────────────────────────────
-    INIT_ENERGY       = 80.0
-    MAX_ENERGY        = 120.0
-    FOOD_ENERGY       = 20.0
-    BASE_ENERGY_DECAY = 0.12   # per step, scaled by size^1.5
-    PREDATION_ENERGY  = 25.0
-    MATING_COST       = 25.0
+# ── Energy ────────────────────────────────────────────────────────────────────
+INIT_ENERGY       = 80.0
+MAX_ENERGY        = 120.0
+FOOD_ENERGY       = 20.0
+BASE_ENERGY_DECAY = 0.12   # per step, scaled by size^1.5
+PREDATION_ENERGY  = 25.0
+MATING_COST       = 25.0
 
-    # ── Movement ──────────────────────────────────────────────────────────────────
-    MAX_SPEED  = 3.0
-    MAX_ROT    = 0.35
-    EAT_RADIUS = 3.5  # scaled by size
+# ── Movement ──────────────────────────────────────────────────────────────────
+MAX_SPEED  = 3.0
+MAX_ROT    = 0.35
+EAT_RADIUS = 3.5  # scaled by size
 
-    # ── Mating ────────────────────────────────────────────────────────────────────
-    MATE_SIGNAL_THRESHOLD = 0.6   # lower bar so random-brain creatures can also reproduce
-    MATE_ENERGY_THRESHOLD = 35.0
-    MATE_PROXIMITY        = 25.0
-    MATE_COOLDOWN         = 150
+# ── Mating ────────────────────────────────────────────────────────────────────
+MATE_SIGNAL_THRESHOLD = 0.6   # lower bar so random-brain creatures can also reproduce
+MATE_ENERGY_THRESHOLD = 35.0
+MATE_PROXIMITY        = 25.0
+MATE_COOLDOWN         = 150
 
-    # ── Predation ────────────────────────────────────────────────────────────────
-    PREDATOR_THRESHOLD = 0.6
-    PREDATION_RADIUS   = 5.0
+# ── Predation ────────────────────────────────────────────────────────────────
+PREDATOR_THRESHOLD = 0.6
+PREDATION_RADIUS   = 5.0
 
-    # ── Aging ────────────────────────────────────────────────────────────────────
-    BASE_MAX_AGE = 8000   # max_age = BASE_MAX_AGE / (1 + aggression * size)
-    MIN_MAX_AGE  = 500
+# ── Aging ────────────────────────────────────────────────────────────────────
+BASE_MAX_AGE = 8000   # max_age = BASE_MAX_AGE / (1 + aggression * size)
+MIN_MAX_AGE  = 500
 
-    # ── Speciation ────────────────────────────────────────────────────────────────
-    SPECIES_THRESHOLD      = 3.0
-    SPECIES_PRUNE_INTERVAL = 1000
+# ── Speciation ────────────────────────────────────────────────────────────────
+SPECIES_THRESHOLD      = 3.0
+SPECIES_PRUNE_INTERVAL = 1000
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
@@ -108,14 +105,12 @@ class World:
         self._births_this_step    = 0
         self._deaths_this_step    = 0
 
-        config = Configuration()  # for IDE auto-completion; not strictly needed
-
         # ── TensorNEAT setup ────────────────────────────────────────────────
         self.genome = DefaultGenome(
-            num_inputs=config.N_INPUTS,
-            num_outputs=config.N_OUTPUTS,
-            max_nodes=config.MAX_NODES,
-            max_conns=config.MAX_CONNS,
+            num_inputs=N_INPUTS,
+            num_outputs=N_OUTPUTS,
+            max_nodes=MAX_NODES,
+            max_conns=MAX_CONNS,
             output_transform=None,   # we apply tanh/sigmoid manually per output
             node_gene=DefaultNode(
                 activation_options=[ACT.tanh, ACT.sigmoid, ACT.relu, ACT.identity],
@@ -136,30 +131,30 @@ class World:
         self._base_conns_np = np.array(base_conns_jax)   # (MAX_CONNS, 3)
 
         # node key counter: initial nodes are 0..N_INPUTS+N_OUTPUTS-1
-        self.next_node_key = config.N_INPUTS + config.N_OUTPUTS  # = 19
+        self.next_node_key = N_INPUTS + N_OUTPUTS  # = 19
         self.next_conn_key = 0  # DefaultConn has no historical_marker, so not used
 
         # ── Population arrays (numpy for mutable indexing) ──────────────────
         self.all_nodes_np = np.tile(self._base_nodes_np[np.newaxis], (N_MAX, 1, 1)).copy()
         self.all_conns_np = np.tile(self._base_conns_np[np.newaxis], (N_MAX, 1, 1)).copy()
 
-        self.positions        = np.zeros((config.N_MAX, 2),  dtype=np.float32)
-        self.angles           = np.zeros(config.N_MAX,        dtype=np.float32)
-        self.energies         = np.zeros(config.N_MAX,        dtype=np.float32)
-        self.ages             = np.zeros(config.N_MAX,        dtype=np.int32)
-        self.max_ages         = np.full(config.N_MAX, config.BASE_MAX_AGE, dtype=np.int32)
-        self.alive            = np.zeros(config.N_MAX,        dtype=bool)
-        self.species_ids      = np.full(config.N_MAX, -1,     dtype=np.int32)
-        self.traits           = np.zeros((config.N_MAX, 3),   dtype=np.float32)
-        self.mating_cooldowns = np.zeros(config.N_MAX,        dtype=np.int32)
+        self.positions        = np.zeros((N_MAX, 2),  dtype=np.float32)
+        self.angles           = np.zeros(N_MAX,        dtype=np.float32)
+        self.energies         = np.zeros(N_MAX,        dtype=np.float32)
+        self.ages             = np.zeros(N_MAX,        dtype=np.int32)
+        self.max_ages         = np.full(N_MAX, BASE_MAX_AGE, dtype=np.int32)
+        self.alive            = np.zeros(N_MAX,        dtype=bool)
+        self.species_ids      = np.full(N_MAX, -1,     dtype=np.int32)
+        self.traits           = np.zeros((N_MAX, 3),   dtype=np.float32)
+        self.mating_cooldowns = np.zeros(N_MAX,        dtype=np.int32)
 
         self.food_positions = self._rng.uniform(
-            [0.0, 0.0], [config.WORLD_W, config.WORLD_H], (config.N_FOOD, 2)
+            [0.0, 0.0], [WORLD_W, WORLD_H], (N_FOOD, 2)
         ).astype(np.float32)
-        self.food_alive = np.ones(config.N_FOOD, dtype=bool)
+        self.food_alive = np.ones(N_FOOD, dtype=bool)
 
         self.species_tracker = SpeciesTracker(
-            self.genome, self.genome_state, config.SPECIES_THRESHOLD
+            self.genome, self.genome_state, SPECIES_THRESHOLD
         )
 
         # ── JIT-compiled functions (static shapes → compile once) ────────────
